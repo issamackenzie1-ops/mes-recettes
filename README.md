@@ -1,1 +1,3 @@
-# mes-recettes
+# Mes recettes
+
+Appli personnelle de recettes.
