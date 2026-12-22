@@ -63,6 +63,12 @@ h1{margin:2px 0 0;font-size:32px;font-weight:800;letter-spacing:-.02em}
 .liens a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:22px;background:var(--gris);color:var(--ink);font-weight:600;text-decoration:none;font-size:14px}
 .bas{position:fixed;left:0;right:0;bottom:0;padding:12px 20px calc(env(safe-area-inset-bottom) + 18px);background:linear-gradient(rgba(255,255,255,0),#fff 35%);z-index:6}
 .bas button{display:block;width:100%;max-width:720px;margin:0 auto;height:54px;border-radius:16px;border:0;background:var(--acc);color:#fff;font-size:16px;font-weight:700}
+.grp{margin:20px 0 2px;font-size:17px;font-weight:800;letter-spacing:-.01em}
+.avance{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-top:8px;font-size:14px;font-weight:600;color:var(--doux)}
+.avance button{border:0;background:none;min-height:44px;padding:0 0 0 12px;font-weight:600;font-size:14px;color:var(--acc)}
+.liste.ing label{align-items:center;min-height:48px;padding:8px 0;font-size:16px}
+.liste.ing input{margin-top:0;width:24px;height:24px}
+.liste.ing li:last-child{border-bottom:0}
 /* mode cuisine */
 #cuisine{background:#1c1917;color:#fafaf9;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 24px);gap:18px}
 #cuisine .tete{display:flex;align-items:center;gap:12px}
@@ -119,7 +125,7 @@ const $=s=>document.querySelector(s);
 const E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const mem={};const lis=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return mem[k]}};const ecris=(k,v)=>{mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let favs=new Set(lis('favs')||[]),coches=lis('coches')||{};
+let favs=new Set(lis('favs')||[]);
 const st={cat:'tout',q:'',tab:'i',etape:0,id:null};
 const CATS=[...new Set(R.map(r=>r.c))];
 const ICO={coeur:f=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>`};
@@ -133,20 +139,26 @@ function grille(){const q=norm(st.q.trim());
  $('#vide').hidden=L.length>0;
  $('#grille').querySelectorAll('.carte').forEach(b=>b.onclick=()=>{location.hash='r'+b.dataset.id})}
 $('#q').oninput=e=>{st.q=e.target.value;grille()};
-function fiche(){const r=R[st.id],f=$('#fiche'),ck=coches[r.id]||{};
- const liste=st.tab==='i'?r.ig.map((x,i)=>`<li><label><input type="checkbox" data-i="${i}" ${ck[i]?'checked':''}><span>${E(x)}</span></label></li>`).join(''):(r.e.length?r.e.map((x,i)=>`<li><label style="cursor:default"><span class="num">${i+1}</span><span>${E(x)}</span></label></li>`).join(''):'');
+// un ingrédient par case : « Sauce : ail, sel » donne le groupe Sauce avec ail et sel. Les virgules entre parenthèses ne coupent pas.
+const coupe=t=>{const o=[];let d=0,c='';for(let i=0;i<t.length;i++){const k=t[i];if(k==='(')d++;else if(k===')')d--;if(k===','&&d<=0&&t[i+1]===' '){o.push(c);c='';i++}else c+=k}o.push(c);return o.map(x=>x.trim().replace(/^et /,'')).filter(Boolean).map(x=>x[0].toUpperCase()+x.slice(1))};
+const groupes=ig=>{const G=[];for(const l of ig){const m=l.match(/^([^:,(]{2,34}?)\s:\s(.+)$/),n=m?m[1]:'';let g=G[G.length-1];if(!g||m||g.nom&&!g.reste){g={nom:m?n:G.length?'Autres ingrédients':'',reste:!m,l:[]};G.push(g)}g.l.push(...coupe(m?m[2]:l))}return G};
+let pris=lis('ingredients')||{};
+const ingredients=r=>{const ck=pris[r.id]||{},G=groupes(r.ig);let tot=0,ok=0;const h=G.map(g=>(g.nom?`<h3 class="grp">${E(g.nom)}</h3>`:'')+'<ul class="liste ing">'+g.l.map(x=>{const k=g.nom+'|'+x;tot++;if(ck[k])ok++;return`<li><label><input type="checkbox" data-i="${E(k)}" ${ck[k]?'checked':''}><span>${E(x)}</span></label></li>`}).join('')+'</ul>').join('');return`<div class="avance"><span id="av" aria-live="polite">${avance(ok,tot)}</span><button id="raz" ${ok?'':'hidden'}>Tout décocher</button></div>`+h};
+const avance=(ok,tot)=>ok===tot?'Tu as tout':ok?ok+' sur '+tot+' cochés':tot+' ingrédient'+(tot>1?'s':'');
+function fiche(){const r=R[st.id],f=$('#fiche');
+ const liste=st.tab==='i'?ingredients(r):(r.e.length?r.e.map((x,i)=>`<li><label style="cursor:default"><span class="num">${i+1}</span><span>${E(x)}</span></label></li>`).join(''):'');
  const notes=r.no.map(n=>`<p class="note">${E(n)}</p>`).join('');
  f.innerHTML=`<div class="hero"><img src="${r.img}" alt="${E(r.n)}"><button class="rond" id="ret" aria-label="Retour à mes recettes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="pill fav" id="fav" aria-pressed="${favs.has(r.id)}" aria-label="${favs.has(r.id)?'Retirer des favoris':'Ajouter aux favoris'}">${ICO.coeur(favs.has(r.id))}</button>${r.v?`<a class="pill" href="${E(r.v)}" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>Le reel</a>`:''}</div>
  <div class="corps"><p class="cat">${E(COURT[r.c])}</p><h2>${E(r.n)}</h2>
  <div class="stats"><div><p>Temps</p><b>${E(r.t)}</b></div><div><p>Prix pour 2</p><b>${E(r.p)}</b></div><div><p>${r.x.length?'Quantité':'Pour'}</p><b>${E(r.x[0]||'2 pers.')}</b></div></div>
  <div class="seg" role="tablist"><button role="tab" data-t="i" aria-selected="${st.tab==='i'}">Ingrédients</button><button role="tab" data-t="e" aria-selected="${st.tab==='e'}">Étapes${r.e.length?' · '+r.e.length:''}</button></div>
- <ul class="liste">${liste}</ul>${st.tab==='e'||!r.e.length?notes:''}
+ ${st.tab==='i'?liste:`<ul class="liste">${liste}</ul>`}${st.tab==='e'||!r.e.length?notes:''}
  <div class="liens">${r.o?`<a aria-disabled="true" style="pointer-events:none">Recette d’origine : ${E(r.o)}</a>`:''}${r.s?`<a href="${E(r.s)}" target="_blank" rel="noopener">La recette sur le site de l’auteur</a>`:''}</div></div>
  ${r.e.length?'<div class="bas"><button id="go">Je cuisine</button></div>':''}`;
  $('#ret').onclick=()=>history.length>1?history.back():(location.hash='');
  $('#fav').onclick=()=>{favs.has(r.id)?favs.delete(r.id):favs.add(r.id);ecris('favs',[...favs]);fiche();puces();grille()};
  f.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{st.tab=b.dataset.t;fiche()});
- f.querySelectorAll('input[data-i]').forEach(c=>c.onchange=()=>{(coches[r.id]=coches[r.id]||{})[c.dataset.i]=c.checked;ecris('coches',coches)});
+ const B=[...f.querySelectorAll('input[data-i]')],maj=()=>{const ok=B.filter(c=>c.checked).length;$('#av').textContent=avance(ok,B.length);$('#raz').hidden=!ok};B.forEach(c=>c.onchange=()=>{(pris[r.id]=pris[r.id]||{})[c.dataset.i]=c.checked;ecris('ingredients',pris);maj()});if($('#raz'))$('#raz').onclick=()=>{delete pris[r.id];ecris('ingredients',pris);B.forEach(c=>c.checked=false);maj()};
  if($('#go'))$('#go').onclick=()=>{st.etape=0;location.hash='c'+r.id}}
 function cuisine(){const r=R[st.id],n=r.e.length;
  $('#cnom').textContent=r.n;$('#barres').innerHTML=r.e.map((x,i)=>`<span class="${i<=st.etape?'on':''}"></span>`).join('');
