@@ -228,7 +228,14 @@ window.addEventListener('hashchange',route);
 puces();grille();route();
 </script>
 <script>
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
+// nouvelle version en ligne : l'appli se recharge seule (jamais en mode cuisine)
+{let vu=null,neuf=false;const recharge=()=>{if(neuf&&document.getElementById('cuisine').hidden)location.reload()};
+const lit=async()=>{try{const r=await Promise.all(['index.html','recettes.js'].map(f=>fetch(f,{method:'HEAD',cache:'no-store'})));return r.every(x=>x.ok)?r.map(x=>x.headers.get('etag')||x.headers.get('last-modified')).join():null}catch(e){return null}};
+const voit=async()=>{if(document.hidden)return;const n=await lit();if(n){if(vu!==null&&n!==vu)neuf=true;vu=n}recharge()};
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='neuf'){neuf=true;recharge()}});
+addEventListener('hashchange',()=>setTimeout(recharge));
+voit();document.addEventListener('visibilitychange',voit)}
 // l'ecran reste allume en mode cuisine
 {let v=null;const suit=async()=>{const on=!document.getElementById('cuisine').hidden&&!document.hidden;try{if(on&&!v){v=await navigator.wakeLock.request('screen');v.addEventListener('release',()=>v=null)}else if(!on&&v){await v.release()}}catch(e){}};
 addEventListener('hashchange',()=>setTimeout(suit));document.addEventListener('visibilitychange',suit)}
